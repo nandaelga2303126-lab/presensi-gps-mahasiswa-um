@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>Presensi Mahasiswa UM</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+
+<body class="bg-gray-100 flex justify-center items-center min-h-screen">
+
+<div class="bg-white p-8 rounded-xl shadow-lg w-full max-w-md">
+<h2 class="text-2xl font-bold text-center mb-4">Sistem Presensi GPS UM</h2>
+<p class="text-center text-sm text-gray-500 mb-6">Radius Validasi 20 Meter</p>
+
+<input id="nama" type="text" placeholder="Nama Lengkap" class="w-full mb-3 p-3 border rounded">
+
+<div class="mb-4">
+<label class="block mb-1 font-semibold">Status</label>
+<select id="status" class="w-full p-3 border rounded">
+<option value="Hadir">Hadir</option>
+<option value="Izin">Izin</option>
+<option value="Sakit">Sakit</option>
+</select>
+</div>
+
+<button onclick="kirimPresensi()" class="w-full bg-indigo-600 text-white py-3 rounded hover:bg-indigo-700">
+Kirim Presensi
+</button>
+
+<p id="hasil" class="mt-4 text-center font-semibold"></p>
+</div>
+
+<script>
+const TARGET_LAT = -7.96147;
+const TARGET_LON = 112.61787;
+const VALID_RADIUS = 20;
+
+// Haversine formula
+function hitungJarak(lat1, lon1, lat2, lon2) {
+  const R = 6371000;
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLon = (lon2 - lon1) * Math.PI / 180;
+  const a = Math.sin(dLat/2)**2 +
+            Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*
+            Math.sin(dLon/2)**2;
+  return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a)));
+}
+
+function kirimPresensi() {
+  const nama = document.getElementById("nama").value;
+  const status = document.getElementById("status").value;
+
+  if (!nama) {
+    alert("Nama harus diisi!");
+    return;
+  }
+
+  if (status !== "Hadir") {
+    simpanExcel(nama, status, "-", "Non GPS");
+    document.getElementById("hasil").innerText = "Presensi berhasil (Non GPS)";
+    return;
+  }
+
+  navigator.geolocation.getCurrentPosition(function(pos) {
+    const jarak = hitungJarak(
+      TARGET_LAT,
+      TARGET_LON,
+      pos.coords.latitude,
+      pos.coords.longitude
+    );
+
+    if (jarak <= VALID_RADIUS) {
+      simpanExcel(nama, "Hadir", jarak.toFixed(2), "Valid");
+      document.getElementById("hasil").innerText =
+        "Presensi Hadir Valid (" + jarak.toFixed(2) + " m)";
+    } else {
+      simpanExcel(nama, "Hadir", jarak.toFixed(2), "Di luar radius");
+      document.getElementById("hasil").innerText =
+        "Presensi Ditolak (Di luar radius)";
+    }
+
+  }, function() {
+    alert("GPS tidak aktif!");
+  });
+}
+
+function simpanExcel(nama, status, jarak, keterangan) {
+  const waktu = new Date().toLocaleString("id-ID");
+  let csv = "Nama,Status,Jarak,Waktu,Keterangan\n";
+  csv += `${nama},${status},${jarak},${waktu},${keterangan}`;
+
+  const blob = new Blob([csv], {type: "text/csv"});
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = "rekap-presensi.csv";
+  link.click();
+}
+</script>
+
+</body>
+</html>
